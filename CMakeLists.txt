@@ -69,6 +69,7 @@ set(SHARED_CPPS
   alphabet.cpp
   shmem.cpp
   edit.cpp
+  bt2_compress.cpp
   bt2_idx.cpp
   bt2_io.cpp
   bt2_locks.cpp
