@@ -115,7 +115,7 @@ typedef __m256i SSERegI;
 #if defined(__aarch64__) || defined(__s390x__) || defined(__powerpc__)
 #include "simde/x86/sse2.h"
 #elif defined(RISCV)
-#include "sse2rvv.h"
+#include "sse2rvv/sse2rvv.h"
 #else
 #include <emmintrin.h>
 #endif

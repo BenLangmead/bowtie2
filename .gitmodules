@@ -5,3 +5,6 @@
 [submodule "third_party/libsais"]
 	path = third_party/libsais
 	url = https://github.com/ch4rr0/libsais
+[submodule "third_party/sse2rvv"]
+	path = third_party/sse2rvv
+	url = https://github.com/pattonkan/sse2rvv
