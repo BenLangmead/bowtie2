@@ -100,6 +100,12 @@ else ifneq (,$(findstring $(ARCH), aarch64 arm64 s390x powerpc64 powerpc64le ppc
   CXXFLAGS += -fopenmp-simd
   CPPFLAGS += -Ithird_party
   POPCNT_CAPABILITY ?= 0
+else ifneq (,$(findstring $(ARCH), riscv64))
+  BITS := 64
+  SSE_FLAG :=
+  CXXFLAGS += -march=rv64gcv_zba
+  CPPFLAGS += -Ithird_party -DRISCV
+  POPCNT_CAPABILITY = 0
 endif
 
 ifeq (1, $(if $(or $(USE_SAIS),$(USE_SAIS_OPENMP)),1))

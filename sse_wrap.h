@@ -114,6 +114,8 @@ typedef __m256i SSERegI;
 
 #if defined(__aarch64__) || defined(__s390x__) || defined(__powerpc__)
 #include "simde/x86/sse2.h"
+#elif defined(RISCV)
+#include "sse2rvv.h"
 #else
 #include <emmintrin.h>
 #endif
@@ -150,7 +152,96 @@ typedef simde__m128i SSERegI;
 #define sse_subs_epu8(x, y) simde_mm_subs_epu8(x, y)
 #define sse_xor_siall(x, y) simde_mm_xor_si128(x, y)
 #define sse_set1_epi16(x) simde_mm_set1_epi16(x)
+#elif defined(RISCV)
+// For RISC-V, __m128i (vint32m1_t) is a vector register type that cannot
+// be a struct member. We use a raw storage type and need to use _mm_store_si128
+// to store vector register results into memory.
+typedef union __attribute__((aligned(16))) {
+  int32_t i32[4];
+  int16_t i16[8];
+  int8_t i8[16];
+  uint32_t u32[4];
+  uint16_t u16[8];
+  uint8_t u8[16];
+} SSERegI;
 
+// Helper to load from SSERegI to __m128i
+#define _sse_rv_load(src) (*(__m128i const*)&(src))
+
+// Helper to store __m128i to SSERegI
+#define _sse_rv_store(dest, expr) \
+  do { __m128i _tmp = (expr); _mm_store_si128((__m128i*)&(dest), _tmp); } while(0)
+
+// For operations: copy args to lvalues, then operate
+#define sse_adds_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_adds_epi16(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_adds_epu8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_adds_epu8(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_cmpeq_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_cmpeq_epi16(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_cmpeq_epi8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_cmpeq_epi8(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_cmpgt_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_cmpgt_epi16(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_cmpgt_epi8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_cmpgt_epi8(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_cmplt_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_cmplt_epi16(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_cmplt_epu8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_cmplt_epu8(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_extract_epi16(x, y) _mm_extract_epi16(_sse_rv_load(x), y)
+#define sse_insert_epi16(x, y, z) \
+  ({ SSERegI _rx = (x); SSERegI _r; \
+     _sse_rv_store(_r, _mm_insert_epi16(_sse_rv_load(_rx), y, z)); _r; })
+#define sse_load_siall(x) \
+  ({ SSERegI _r; _sse_rv_store(_r, _mm_load_si128((__m128i const*)(x))); _r; })
+#define sse_max_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_max_epi16(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_max_epu8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_max_epu8(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_movemask_epi8(x) _mm_movemask_epi8(_sse_rv_load(x))
+#define sse_or_siall(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_or_si128(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_setzero_siall() (SSERegI){.i32 = {0, 0, 0, 0}}
+#define sse_slli_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _r; \
+     _sse_rv_store(_r, _mm_slli_epi16(_sse_rv_load(_rx), y)); _r; })
+#define sse_slli_siall(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _r; \
+     _sse_rv_store(_r, _mm_slli_si128(_sse_rv_load(_rx), y)); _r; })
+#define sse_srli_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _r; \
+     _sse_rv_store(_r, _mm_srli_epi16(_sse_rv_load(_rx), y)); _r; })
+#define sse_srli_epu8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _r; \
+     _sse_rv_store(_r, _mm_srli_epu8(_sse_rv_load(_rx), y)); _r; })
+#define sse_srli_siall(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _r; \
+     _sse_rv_store(_r, _mm_srli_si128(_sse_rv_load(_rx), y)); _r; })
+#define sse_store_siall(x, y) _mm_store_si128((__m128i*)(x), _sse_rv_load(y))
+#define sse_subs_epi16(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_subs_epi16(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_subs_epu8(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_subs_epu8(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_xor_siall(x, y) \
+  ({ SSERegI _rx = (x); SSERegI _ry = (y); SSERegI _r; \
+     _sse_rv_store(_r, _mm_xor_si128(_sse_rv_load(_rx), _sse_rv_load(_ry))); _r; })
+#define sse_set1_epi16(x) \
+  ({ SSERegI _r; \
+     _sse_rv_store(_r, _mm_set1_epi16((x))); _r; })
 #else
 typedef __m128i SSERegI;
 #define sse_adds_epi16(x, y) _mm_adds_epi16(x, y)
