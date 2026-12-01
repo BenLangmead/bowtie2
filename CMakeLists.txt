@@ -155,6 +155,8 @@ elseif (${ARCH} MATCHES amd64|x86_64)
   add_definitions(-DPOPCNT_CAPABILITY)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse2")
   set(ENABLE_V256 ${SSE_AVX2})
+elseif (${ARCH} MATCHES riscv64)
+  add_definitions(-DRISCV)
 endif()
 
 if (WITH_THREAD_PROFILING)
