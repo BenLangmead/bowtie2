@@ -711,3 +711,11 @@ clean:
 	rm -f core.* .tmp.head
 	rm -rf *.dSYM
 	rm -rf .tmp
+
+# sse_wrap.h test - tests that sse_wrap.h macros produce identical results on all architectures
+.PHONY: test-sse-wrap
+test-sse-wrap:
+	@echo "Building sse_wrap test for $(ARCH)..."
+	@$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(V256_FLAG) $(SSE_FLAG) -std=c++11 -O2 -I. -o test_sse_wrap test_sse_wrap.cpp
+	@echo "Running sse_wrap tests..."
+	@./test_sse_wrap
