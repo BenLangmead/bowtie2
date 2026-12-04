@@ -82,6 +82,23 @@ sub quote_params {
         }
 }
 
+sub get_unsupported_compression_formats {
+        my @compiler_options = grep { /^Options/ } `$align_prog --version`;
+        my @unsupported_exts = ();
+
+        if ($compiler_options[0] !~ /WITH_ZSTD/) {
+                print("ZSTD supported");
+                push(@unsupported_exts, "zstd");
+        }
+        if ($compiler_options[0] !~ /WITH_LZ4/) {
+                push(@unsupported_exts, "lz4");
+        }
+        if ($compiler_options[0] !~ /WITH_BZ2/) {
+                push(@unsupported_exts, "bz2");
+        }
+
+        return @unsupported_exts;
+}
 
 {
         # Get signal info
@@ -269,6 +286,7 @@ sub which {
 sub cat_file($$) {
         my ($ifn, $ofh) = @_;
         my $ifh = undef;
+
         if($ifn =~ /\.gz$/) {
                 open($ifh, "gzip -dc \"$ifn\" |") ||
                     Fail("Could not open gzipped read file: $ifn \n");
@@ -318,10 +336,12 @@ sub maybe_wrap_input {
         my @wrapped_m1s = ();
         my @wrapped_m2s = ();
 
+        my @exts = get_unsupported_compression_formats();
+        my $re_exts = join '|', map { quotemeta } @exts;
         if (scalar(@$orig_m2s) == 0) {
                 my $fn = "$temp_dir/${host}_$$." . $ext;
                 for (my $i = 0; $i < scalar(@$orig_m1s); $i++) {
-                        if ($orig_m1s->[$i] !~ /\.bz2$/ && $orig_m1s->[$i] !~ /\.lz4$/) {
+                        if ($orig_m1s->[$i] !~ /\.(?:$re_exts)$/) {
                                 push @m1s, $orig_m1s->[$i];
                         } else {
                                 push @wrapped_m1s, $orig_m1s->[$i];
@@ -338,8 +358,7 @@ sub maybe_wrap_input {
                 my $fn2 = "$temp_dir/${host}_$$" . $ext . "2";
 
                 for (my $i = 0; $i < scalar(@$orig_m1s); $i++) {
-                        if ($orig_m1s->[$i] !~ /\.bz2$/ && $orig_m1s->[$i] !~ /\.lz4$/ && $orig_m1s->[$i]
-                            && $orig_m2s->[$i] !~ /\.bz2$/ && $orig_m2s->[$i] !~ /\.lz4$/) {
+                        if ($orig_m1s->[$i] !~ /\.(?:$re_exts)$/ && $orig_m2s->[$i] !~ /\.(?:$re_exts)$/) {
                                 push @m1s, $orig_m1s->[$i];
                                 push @m2s, $orig_m2s->[$i];
                         } else {
