@@ -628,7 +628,7 @@ if(defined($cap_out)) {
         close($ofh) || ($write_ok = 0);
         close(BT);
         $ret = $?;
-        Error("Could not write all of the output.\n") unless $write_ok;
+        Fail("Could not write all of the output.\n") unless $write_ok;
 } else {
         $ret = system($cmd);
 }
@@ -651,4 +651,5 @@ if ($ret == -1) {
 } elsif($ret != 0) {
         Error("bowtie2-align exited with value %d\n", ($ret >> 8));
 }
+
 exit (($ret >> 8) || $input_failed);
