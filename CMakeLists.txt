@@ -9,6 +9,7 @@ project(bowtie2 LANGUAGES C CXX VERSION ${PROJECT_VERSION})
 enable_testing()
 
 include(CTest)
+include(FetchContent)
 include(ExternalProject)
 include(ProcessorCount)
 include(CheckSymbolExists)
@@ -69,7 +70,7 @@ set(SHARED_CPPS
   alphabet.cpp
   shmem.cpp
   edit.cpp
-  bt2_compress.cpp
+  bt2_decompress.cpp
   bt2_idx.cpp
   bt2_io.cpp
   bt2_locks.cpp
@@ -183,6 +184,37 @@ if (ZLIB_FOUND)
   include_directories(${ZLIB_INCLUDE_DIRS})
 endif()
 
+# Disable the LZ4 command-line tools so only the library builds
+set(LZ4_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LZ4_BUILD_LEGACY_LZ4C OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    lz4
+    GIT_REPOSITORY https://github.com/lz4/lz4
+    GIT_TAG        v1.11.1
+    SOURCE_SUBDIR  build/cmake
+)
+
+FetchContent_MakeAvailable(lz4)
+
+set(ZSTD_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(ZSTD_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+  zstd
+  GIT_REPOSITORY https://github.com/meta/zstd
+  GIT_TAG        v1.6.0
+  SOURCE_SUBDIR build/cmake
+)
+
+FetchContent_MakeAvailable(zstd)
+
+# Link against the LZ4 and ZSTD target
+link_libraries(lz4_static)
+add_definitions(-DWITH_LZ4)
+link_libraries(libzstd_static)
+add_definitions(-DWITH_ZSTD)
 include_directories(${PROJECT_SOURCE_DIR})
 
 if (USE_SRA)

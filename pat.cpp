@@ -544,6 +544,11 @@ void CFilePatternSource::open() {
                         zstdfp_ = zstdFileOpen(fp_, &header);
                         fb_.newFile(zstdfp_);
 #endif
+#ifdef WITH_LZ4
+                } else if (compressionType_ == CompressionType::LZ4) {
+                        lz4fp_ = lz4FileOpen(fp_, &header);
+                        fb_.newFile(lz4fp_);
+#endif
                 } else {
                         fb_.newFile(fp_, header);
                 }

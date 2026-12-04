@@ -158,6 +158,192 @@ int zstdRewind(zstdStrm *s)
 
 #endif
 
+#ifdef WITH_LZ4
+
+Lz4Strm *lz4StrmInit(uint32_t *header)
+{
+	Lz4Strm *s;
+
+	if ((s = (Lz4Strm *)malloc(sizeof(Lz4Strm))) == NULL)
+		return NULL;
+
+	s->back = EOF;
+	s->err = 0;
+	s->i_len = 0;
+	s->o_len = 0;
+	s->i_pos = 0;
+	s->o_pos = 0;
+	s->i_buf = NULL;
+        s->o_buf = NULL;
+        s->f_fin = true;
+        s->fp = NULL;
+        s->inbuf_size = 64 * 1024;
+	if (header) {
+		s->data = *header;
+	} else {
+		s->data = 0;
+	}
+
+	// Allocate input buffer - use 64KB as default
+	s->i_len = s->inbuf_size;
+	if ((s->i_buf = (uint8_t *)malloc(s->i_len)) == NULL) {
+		lz4Close(s);
+		return NULL;
+	}
+
+	// Create LZ4F decompression context
+	size_t err = LZ4F_createDecompressionContext(&s->ctx, LZ4F_VERSION);
+	if (LZ4F_isError(err)) {
+		lz4Close(s);
+		return NULL;
+	}
+
+	return s;
+}
+
+Lz4Strm *lz4FileOpen(FILE *fp, uint32_t *header) {
+	Lz4Strm *s;
+
+	if (fp == NULL)
+		return NULL;
+	s = lz4StrmInit(header);
+	if (s == NULL)
+		return NULL;
+
+	s->fp = fp;
+
+	return s;
+}
+
+size_t lz4Read(Lz4Strm *s, uint8_t *buf, size_t len) {
+	if (s == NULL || buf == NULL || len == 0) {
+		return 0;
+	}
+
+	s->o_buf = buf;
+	s->o_len = len;
+	s->o_pos = 0;
+
+	// If we've already hit EOF on the file and have no more input
+	if (s->f_fin && feof(s->fp)) {
+		return 0;
+	}
+
+	while (s->o_pos < len) {
+		size_t prev_o_pos = s->o_pos;
+
+		if (s->f_fin) {
+			// Shift any remaining data to the start of the buffer
+			if (s->i_pos > 0 && s->i_pos < s->i_len) {
+				size_t remaining = s->i_len - s->i_pos;
+				memmove(s->i_buf, s->i_buf + s->i_pos, remaining);
+				s->i_pos = 0;
+				s->i_len = remaining;
+			} else {
+				s->i_pos = 0;
+				s->i_len = 0;
+			}
+
+			// Read more data from file
+			if (!feof(s->fp)) {
+				// Check if we got the header data that was passed in
+				if (s->data != 0 && s->i_len == 0) {
+					uint8_t *h = (uint8_t *)&s->data;
+					for (size_t i = 0; i < sizeof(s->data); i++) {
+						s->i_buf[i] = h[i];
+					}
+					s->i_len = sizeof(s->data);
+					s->data = 0;
+				}
+                                size_t bytes_to_read = s->inbuf_size - s->i_len;
+				size_t nread = fread(s->i_buf + s->i_len, 1, bytes_to_read, s->fp);
+				s->i_len += nread;
+			}
+		}
+
+		// If we have no input data and are at EOF, stop
+		if (s->i_len == 0 && feof(s->fp) && s->err == 0) {
+			break;
+		}
+
+		// Get the compressed data
+		const void *src = s->i_buf + s->i_pos;
+		size_t srcSize = s->i_len - s->i_pos;
+		void *dst = buf + s->o_pos;
+		size_t dstCapacity = len - s->o_pos;
+
+		// Decompress using LZ4F_decompress
+		// Note: LZ4F_decompress handles frame parsing internally
+		s->err = LZ4F_decompress(s->ctx, dst, &dstCapacity, src, &srcSize, NULL);
+
+                if (feof(s->fp) && srcSize > 0 && dstCapacity < len && s->err != 0) {
+                        s->err = -1;
+                }
+
+		if (LZ4F_isError(s->err)) {
+			return 0;
+		}
+                s->f_fin = (srcSize == 0 && s->err == 0) || dstCapacity < len;
+		s->i_pos += srcSize;
+		s->o_pos += dstCapacity;
+
+		// If no progress was made and we didn't get new input, we're done
+		if (prev_o_pos == s->o_pos && s->i_pos >= s->i_len && feof(s->fp)) {
+			break;
+		}
+	}
+	return s->o_pos;
+}
+
+int lz4Close(Lz4Strm *s)
+{
+	if (s == NULL)
+		return -1;
+	if (s->fp != NULL && s->fp != stdin)
+		fclose(s->fp);
+	if (s->i_buf != NULL)
+		free(s->i_buf);
+	if (s->o_buf != NULL)
+		free(s->o_buf);
+	if (s->ctx != NULL)
+		LZ4F_freeDecompressionContext(s->ctx);
+#ifndef _WIN32
+	bzero(s, sizeof(Lz4Strm));
+#endif
+	free(s);
+
+	return 0;
+}
+
+int lz4Rewind(Lz4Strm *s)
+{
+	if (s == NULL)
+		return -1;
+	s->back = EOF;
+	s->i_len = 0;
+	s->i_pos = 0;
+	s->o_len = 0;
+	s->o_pos = 0;
+	s->err = 0;
+        // Reset LZ4F context
+        LZ4F_resetDecompressionContext(s->ctx);
+	return fseek(s->fp, 0, SEEK_SET);
+}
+
+const char *lz4ErrorString(size_t err) {
+        if (err == (size_t)-1) {
+                return "Truncated file";
+        }
+        const char *msg = LZ4F_getErrorName(err);
+        if (msg != NULL) {
+                return msg;
+        }
+
+        return "Unknown error";
+}
+
+#endif
+
 GzipReader *gzipReaderInit(FILE *fp, uint32_t *header) {
         GzipReader *gr = NULL;
         if ((gr = (GzipReader *)malloc(sizeof(GzipReader))) == NULL)

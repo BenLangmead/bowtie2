@@ -88,6 +88,14 @@ public:
 		assert(_zstdIn != NULL);
 	}
 #endif
+#ifdef WITH_LZ4
+	FileBuf(Lz4Strm *lz4In, uint32_t header = 0) {
+		init();
+                _lz4In = lz4In;
+                _header = header;
+		assert(_lz4In != NULL);
+	}
+#endif
 
 	FileBuf(std::ifstream *inf) {
 		init();
@@ -114,6 +122,9 @@ public:
 #ifdef WITH_ZSTD
                   || _zstdIn != NULL
 #endif
+#ifdef WITH_LZ4
+                  || _lz4In != NULL
+#endif
                   ;
 	}
 
@@ -135,6 +146,11 @@ public:
                         zstdClose(_zstdIn);
                         _zstdIn = NULL;
 #endif
+#ifdef WITH_LZ4
+		} else if(_lz4In != NULL) {
+                        lz4Close(_lz4In);
+                        _lz4In = NULL;
+#endif
 		} else {
 			// can't close _ins
                 }
@@ -151,6 +167,9 @@ public:
 		assert(_in != NULL || _zIn != NULL || _inf != NULL || _ins != NULL
 #ifdef WITH_ZSTD
                        || _zstdIn != NULL
+#endif
+#ifdef WITH_LZ4
+                       || _lz4In != NULL
 #endif
                         );
                 int c = peek();
@@ -204,6 +223,16 @@ public:
 		_zstdIn = s;
 	}
 #endif
+#ifdef WITH_LZ4
+	/**
+	 * Initialize the buffer with a new LZ4 file.
+	 */
+        void newFile(Lz4Strm *s) {
+                close();
+                init();
+		_lz4In = s;
+	}
+#endif
 	/**
 	 * Initialize the buffer with a new ifstream.
 	 */
@@ -239,6 +268,10 @@ public:
 		} else if (_zstdIn) {
 			zstdRewind(_zstdIn);
 #endif
+#ifdef WITH_LZ4
+		} else if (_lz4In != NULL) {
+			lz4Rewind(_lz4In);
+#endif
 		} else {
 			rewind(_in);
 		}
@@ -257,6 +290,9 @@ public:
 		assert(_in != NULL || _zIn != NULL || _inf != NULL || _ins != NULL
 #ifdef WITH_ZSTD
                        || _zstdIn != NULL
+#endif
+#ifdef WITH_LZ4
+                       || _lz4In != NULL
 #endif
                         );
                 assert_leq(_cur, _buf_sz);
@@ -279,6 +315,10 @@ public:
 #ifdef WITH_ZSTD
                                 } else if (_zstdIn != NULL) {
 					_buf_sz = zstdRead(_zstdIn, _buf, BUF_SZ);
+#endif
+#ifdef WITH_LZ4
+                                } else if (_lz4In != NULL) {
+					_buf_sz = lz4Read(_lz4In, _buf, BUF_SZ);
 #endif
                                 } else {
 					assert(_in != NULL);
@@ -336,6 +376,10 @@ public:
                 } else if (_zstdIn != NULL) {
                         _buf_sz = zstdRead(_zstdIn, buf, size);
 #endif
+#ifdef WITH_LZ4
+                } else if (_lz4In != NULL) {
+                        _buf_sz = lz4Read(_lz4In, buf, size);
+#endif
                 } else {
                         assert(_in != NULL);
                         uint8_t *b = buf;
@@ -366,9 +410,6 @@ public:
                 return _buf_sz;
         }
 
-        // size_t read(void *ptr, size_t size, size_t nmemb) {
-                
-        // }
 
 	/**
 	 * Store a string of characters from the input file into 'buf',
@@ -595,6 +636,9 @@ private:
 #ifdef WITH_ZSTD
 		_zstdIn = NULL;
 #endif
+#ifdef WITH_LZ4
+		_lz4In = NULL;
+#endif
 		_cur = _buf_sz = BUF_SZ;
 		_done = false;
                 _lastn_cur = 0;
@@ -608,6 +652,9 @@ private:
 	GzipReader *_zIn;
 #ifdef WITH_ZSTD
 	zstdStrm *_zstdIn;
+#endif
+#ifdef WITH_LZ4
+	Lz4Strm *_lz4In;
 #endif
 	std::ifstream *_inf;
 	std::istream  *_ins;

@@ -6,6 +6,12 @@
 #include <zlib.h>
 #ifdef WITH_ZSTD
 #include <zstd.h>
+#endif
+#ifdef WITH_LZ4
+#include <lz4frame.h>
+#endif
+
+#ifdef WITH_ZSTD
 
 typedef struct zstd_stream zstdStrm;
 
@@ -29,6 +35,36 @@ zstdStrm *zstdFileOpen(FILE *fp, uint32_t *header);
 size_t zstdRead(zstdStrm *s, uint8_t *buf, size_t len);
 int zstdClose(zstdStrm *s);
 int zstdRewind(zstdStrm *s);
+
+#endif
+
+#ifdef WITH_LZ4
+
+typedef struct lz4_stream Lz4Strm;
+
+struct lz4_stream {
+        int           back;
+        size_t        err;      // last LZ4 error code, 0 if none
+        size_t        o_len;
+        size_t        o_pos;
+        size_t        i_len;
+        size_t        i_pos;
+        size_t        inbuf_size;
+        bool          f_fin;
+        uint8_t      *i_buf;
+        uint8_t      *o_buf;
+        uint32_t      data;
+        LZ4F_dctx    *ctx;
+        FILE         *fp;
+};
+
+Lz4Strm *lz4StrmInit(uint32_t *header);
+Lz4Strm *lz4FileOpen(FILE *fp, uint32_t *header);
+size_t lz4Read(Lz4Strm *s, uint8_t *buf, size_t len);
+int lz4Close(Lz4Strm *s);
+int lz4Rewind(Lz4Strm *s);
+const char *lz4ErrorString(size_t err);
+
 #endif
 
 struct GzipReader {

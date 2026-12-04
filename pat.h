@@ -360,7 +360,10 @@ class CFilePatternSource : public PatternSource {
 #ifdef WITH_ZSTD
 		ZSTD,
 #endif
-	};
+                #ifdef WITH_LZ4
+                LZ4,
+                #endif
+        };
 public:
 	CFilePatternSource(
 		const EList<std::string>& infiles,
@@ -457,6 +460,12 @@ protected:
 					compressedReadError(ZSTD_getErrorName(zstdfp_->err));
 			}
 #endif
+#ifdef WITH_LZ4
+                        else if (compressionType_ == CompressionType::LZ4) {
+				if (c == EOF && LZ4F_isError(lz4fp_->err))
+					compressedReadError(lz4ErrorString(lz4fp_->err));
+			}
+#endif
 		} while (c != EOF && c != '\t' && c != '\r' && c != '\n' && !isprint(c));
 
 		return c;
@@ -490,15 +499,15 @@ protected:
                 if (first_two == gzip_magic) {
                         return CompressionType::GZIP;
                 }
-#ifdef WITH_ZSTD
                 if (bytes_read >= 4) {
-                        // Zstd regular frame magic: 0xFD2FB528 (stored little-endian as 0x28 0xB5 0x2F 0xFD)
-                        const uint32_t zstd_regular_magic = 0xFD2FB528;
+                        uint8_t *bytes = (uint8_t *)header;
+                        (void)bytes;
+#ifdef WITH_ZSTD
+                        const uint8_t zstd_regular_magic[] = { 0x28, 0xB5, 0x2F, 0xFD };
 
-                        uint8_t *bytes = (uint8_t *)&header;
 
                         // Check zstd regular frame
-                        if (*header == zstd_regular_magic) {
+                        if (memcmp(header, zstd_regular_magic, sizeof(zstd_regular_magic)) == 0) {
                                 compression_type = CompressionType::ZSTD;
                         }
 
@@ -508,8 +517,16 @@ protected:
                                         compression_type = CompressionType::ZSTD;
                                 }
                         }
-                }
 #endif
+#ifdef WITH_LZ4
+                        const uint8_t lz4_standard_magic[] = { 0x04, 0x22, 0x4D, 0x18 };
+                        if (memcmp(bytes, lz4_standard_magic, sizeof(lz4_standard_magic)) == 0) {
+                                compression_type = CompressionType::LZ4;
+                        }
+                        // LZ4 standard discourages skippable frames in the
+                        // beginning of a file, so we won't be checking for those.
+#endif
+                }
                 return compression_type;
         }
 
@@ -520,6 +537,9 @@ protected:
         GzipReader *zfp_;                // gzipped compressed file
 #ifdef WITH_ZSTD
 	zstdStrm *zstdfp_;	         // zstd compressed file
+#endif
+#ifdef WITH_LZ4
+        Lz4Strm *lz4fp_;                 // lz4 compressed file
 #endif
 	bool is_open_;			 // whether fp_ is currently open
 	TReadId skip_;			 // number of reads to skip
