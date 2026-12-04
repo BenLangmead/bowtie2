@@ -87,7 +87,6 @@ sub get_unsupported_compression_formats {
         my @unsupported_exts = ();
 
         if ($compiler_options[0] !~ /WITH_ZSTD/) {
-                print("ZSTD supported");
                 push(@unsupported_exts, "zstd");
         }
         if ($compiler_options[0] !~ /WITH_LZ4/) {
