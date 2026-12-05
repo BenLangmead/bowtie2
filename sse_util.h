@@ -217,7 +217,11 @@ private:
 	SSERegI *alloc(size_t sz) {
 		SSERegI* last_alloc_;
 		try {
-			last_alloc_ = new SSERegI[sz + 2];
+			// Use raw operator new[] to avoid type-specific allocation issues
+			// with vector types like __m256i. Allocate extra space for alignment.
+			size_t total_bytes = (sz + 2) * sizeof(SSERegI) + NBYTES_PER_REG;
+			void* raw_ptr = ::operator new[](total_bytes);
+			last_alloc_ = reinterpret_cast<SSERegI*>(raw_ptr);
 		} catch(std::bad_alloc& e) {
 			std::cerr << "Error: Out of memory allocating " << sz << " SSERegI's for DP matrix: '" << e.what() << "'" << std::endl;
 			throw e;
@@ -246,7 +250,8 @@ private:
 	 */
 	void free() {
 		if(list_ != NULL) {
-			delete[] last_alloc_;
+			// Use raw operator delete[] to match the allocation in alloc()
+			::operator delete[](last_alloc_);
 #ifdef USE_MEM_TALLY
 			gMemTally.del(cat_, sz_);
 #endif
