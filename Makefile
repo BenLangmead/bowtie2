@@ -247,28 +247,42 @@ OBJ_DIR_SANITIZED := obj_sanitized
 OBJ_DIR_RELEASE_L := obj_release_l
 OBJ_DIR_DEBUG_L := obj_debug_l
 OBJ_DIR_SANITIZED_L := obj_sanitized_l
+OBJ_DIR_V256 := v256
 
 # Create obj directories if they don't exist
-$(shell mkdir -p $(OBJ_DIR_RELEASE) $(OBJ_DIR_DEBUG) $(OBJ_DIR_SANITIZED) $(OBJ_DIR_RELEASE_L) $(OBJ_DIR_DEBUG_L) $(OBJ_DIR_SANITIZED_L))
+$(shell mkdir -p $(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256) $(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256) $(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256) $(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256) $(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256) $(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256))
 
 # Pattern rules for compiling .cpp to .o in different directories
 $(OBJ_DIR_RELEASE)/%.o: %.cpp
+	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(DEFS) $(CPPFLAGS) $(SSE_FLAG) -c -o $@ $<
+$(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/%.o: %.cpp
 	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(DEFS) $(CPPFLAGS) -c -o $@ $<
 
+
 $(OBJ_DIR_DEBUG)/%.o: %.cpp
+	$(CXX) $(DEBUG_FLAGS) $(CXXFLAGS) $(DEFS) $(CPPFLAGS) $(SSE_FLAG) -c -o $@ $<
+$(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/%.o: %.cpp
 	$(CXX) $(DEBUG_FLAGS) $(CXXFLAGS) $(DEFS) $(CPPFLAGS) -c -o $@ $<
 
 $(OBJ_DIR_SANITIZED)/%.o: %.cpp
+	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(SANITIZER_FLAGS) $(DEFS) $(CPPFLAGS) $(SSE_FLAG) -c -o $@ $<
+$(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/%.o: %.cpp
 	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(SANITIZER_FLAGS) $(DEFS) $(CPPFLAGS) -c -o $@ $<
 
 # Pattern rules for 64-bit index (l) variants
 $(OBJ_DIR_RELEASE_L)/%.o: %.cpp
+	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(DEFS) -DBOWTIE_64BIT_INDEX $(CPPFLAGS) $(SSE_FLAG) -c -o $@ $<
+$(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/%.o: %.cpp
 	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(DEFS) -DBOWTIE_64BIT_INDEX $(CPPFLAGS) -c -o $@ $<
 
 $(OBJ_DIR_DEBUG_L)/%.o: %.cpp
+	$(CXX) $(DEBUG_FLAGS) $(CXXFLAGS) $(DEFS) -DBOWTIE_64BIT_INDEX $(CPPFLAGS) $(SSE_FLAG) -c -o $@ $<
+$(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/%.o: %.cpp
 	$(CXX) $(DEBUG_FLAGS) $(CXXFLAGS) $(DEFS) -DBOWTIE_64BIT_INDEX $(CPPFLAGS) -c -o $@ $<
 
 $(OBJ_DIR_SANITIZED_L)/%.o: %.cpp
+	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(SANITIZER_FLAGS) $(DEFS) -DBOWTIE_64BIT_INDEX $(CPPFLAGS) $(SSE_FLAG) -c -o $@ $<
+$(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/%.o: %.cpp
 	$(CXX) $(RELEASE_FLAGS) $(NOASSERT_FLAGS) $(CXXFLAGS) $(SANITIZER_FLAGS) $(DEFS) -DBOWTIE_64BIT_INDEX $(CPPFLAGS) -c -o $@ $<
 
 VERSION := $(shell cat BOWTIE2_VERSION)
@@ -511,52 +525,52 @@ ifeq (1,$(ENABLE_V256))
 # bowtie2-align v256 targets
 #
 
-bowtie2-align-s-sanitized-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED)/bowtie_main.o
-	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_SANITIZED)/bt2_search.o bt2_search.cpp
+bowtie2-align-s-sanitized-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/bowtie_main.o
+	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/bt2_search.o bt2_search.cpp
 	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) \
 		$(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) \
 		$(CPPFLAGS) $(SSE_FLAG) $(V256_FLAG) \
-		-o $@ $(OBJ_DIR_SANITIZED)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED)/bowtie_main.o \
+		-o $@ $(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED)/$(OBJ_DIR_V256)/bowtie_main.o \
 		$(LDFLAGS) $(LDLIBS) $(ALIGN_LDLIBS)
 
-bowtie2-align-s-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE)/bowtie_main.o
-	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_RELEASE)/bt2_search.o bt2_search.cpp
+bowtie2-align-s-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/bowtie_main.o
+	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/bt2_search.o bt2_search.cpp
 	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) \
 		$(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) \
 		$(CPPFLAGS) $(SSE_FLAG) $(V256_FLAG) \
-		-o $@ $(OBJ_DIR_RELEASE)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE)/bowtie_main.o \
+		-o $@ $(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE)/$(OBJ_DIR_V256)/bowtie_main.o \
 		$(LDFLAGS) $(LDLIBS) $(ALIGN_LDLIBS)
 
-bowtie2-align-l-sanitized-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED_L)/bowtie_main.o
-	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_SANITIZED_L)/bt2_search.o bt2_search.cpp
+bowtie2-align-l-sanitized-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/bowtie_main.o
+	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/bt2_search.o bt2_search.cpp
 	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) \
 		$(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(NOASSERT_FLAGS) \
 		$(CPPFLAGS) $(SSE_FLAG) $(V256_FLAG) \
-		-o $@ $(OBJ_DIR_SANITIZED_L)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED_L)/bowtie_main.o \
+		-o $@ $(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_SANITIZED_L)/$(OBJ_DIR_V256)/bowtie_main.o \
 		$(LDFLAGS) $(LDLIBS) $(ALIGN_LDLIBS)
 
-bowtie2-align-l-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE_L)/bowtie_main.o
-	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_RELEASE_L)/bt2_search.o bt2_search.cpp
+bowtie2-align-l-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/bowtie_main.o
+	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(NOASSERT_FLAGS) $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/bt2_search.o bt2_search.cpp
 	$(CXX) $(RELEASE_FLAGS) $(V256_RELEASE_DEFS) $(CXXFLAGS) \
 		$(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(NOASSERT_FLAGS) \
 		$(CPPFLAGS) $(SSE_FLAG) $(V256_FLAG) \
-		-o $@ $(OBJ_DIR_RELEASE_L)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE_L)/bowtie_main.o \
+		-o $@ $(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_RELEASE_L)/$(OBJ_DIR_V256)/bowtie_main.o \
 		$(LDFLAGS) $(LDLIBS) $(ALIGN_LDLIBS)
 
-bowtie2-align-s-debug-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG)/bowtie_main.o
-	$(CXX) $(DEBUG_FLAGS) $(V256_DEBUG_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_DEBUG)/bt2_search.o bt2_search.cpp
+bowtie2-align-s-debug-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/bowtie_main.o
+	$(CXX) $(DEBUG_FLAGS) $(V256_DEBUG_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/bt2_search.o bt2_search.cpp
 	$(CXX) $(DEBUG_FLAGS) $(V256_DEBUG_DEFS) $(CXXFLAGS) \
 		$(DEFS) -DBOWTIE2 \
 		$(CPPFLAGS) $(SSE_FLAG) $(V256_FLAG) \
-		-o $@ $(OBJ_DIR_DEBUG)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG)/bowtie_main.o \
+		-o $@ $(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG)/$(OBJ_DIR_V256)/bowtie_main.o \
 		$(LDFLAGS) $(LDLIBS) $(ALIGN_LDLIBS)
 
-bowtie2-align-l-debug-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG_L)/bowtie_main.o
-	$(CXX) $(DEBUG_FLAGS) $(V256_DEBUG_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_DEBUG_L)/bt2_search.o bt2_search.cpp
+bowtie2-align-l-debug-v256: bt2_search.cpp $(HEADERS) $(SEARCH_FRAGMENTS) $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/bowtie_main.o
+	$(CXX) $(DEBUG_FLAGS) $(V256_DEBUG_DEFS) $(CXXFLAGS) $(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX $(SSE_FLAG) $(V256_FLAG) $(CPPFLAGS) -c -o $(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/bt2_search.o bt2_search.cpp
 	$(CXX) $(DEBUG_FLAGS) $(V256_DEBUG_DEFS) $(CXXFLAGS) \
 		$(DEFS) -DBOWTIE2 -DBOWTIE_64BIT_INDEX \
 		$(CPPFLAGS) $(SSE_FLAG) $(V256_FLAG) \
-		-o $@ $(OBJ_DIR_DEBUG_L)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG_L)/bowtie_main.o \
+		-o $@ $(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/bt2_search.o $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/%.o,$(SEARCH_CPPS)) $(patsubst %.cpp,$(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/%.o,$(SHARED_CPPS)) $(OBJ_DIR_DEBUG_L)/$(OBJ_DIR_V256)/bowtie_main.o \
 		$(LDFLAGS) $(LDLIBS) $(ALIGN_LDLIBS)
 
 endif
