@@ -17,6 +17,7 @@ import platform
 import random
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -26,7 +27,7 @@ import bt2_helpers as h
 # x86-64-v3 features as Linux names them in /proc/cpuinfo. Linux reports
 # SSE3 as pni and LZCNT as abm, and it leaves out avx (and the features that
 # need it) when the OS does not save the YMM registers.
-X86_64_V3_FLAGS = {
+X86_64_V3_FLAGS_LINUX = {
     "pni",
     "ssse3",
     "fma",
@@ -43,14 +44,52 @@ X86_64_V3_FLAGS = {
     "abm",
 }
 
+X86_64_V3_FLAGS_BSD = {
+    "sse3",
+    "ssse3",
+    "fma",
+    "cx16",
+    "sse4.1",
+    "sse4.2",
+    "movbe",
+    "popcnt",
+    "avx",
+    "f16c",
+    "avx2",
+    "bmi1",
+    "bmi2",
+    "abm",
+}
+
+
+def freebsd_cpuinfo():
+    process_output = subprocess.run(["dmesg"], capture_output=True, text=True)
+    features = set()
+    for line in process_output.stdout.splitlines():
+        line = line.lstrip()
+        if line.startswith(
+                ("Features", "Features2", "AMD Features",
+                 "AMD Features2", "Structured Extended Features")):
+            start = line.find('<')
+            stop = line.find('>')
+            if start == -1 or stop == -1:
+                break
+            features |= set([f.lower() for f in line[start+1:stop].split(',')])
+    if len(features) > 0:
+        return features
+    return None
+
 
 def cpu_flags():
     """The CPU feature flags from /proc/cpuinfo, or None if unavailable."""
     try:
-        with open("/proc/cpuinfo") as f:
-            for line in f:
-                if line.startswith("flags"):
-                    return set(line.split(":", 1)[1].split())
+        if os.path.exists("/proc/cpuinfo"):
+            with open("/proc/cpuinfo") as f:
+                for line in f:
+                    if line.startswith("flags"):
+                        return set(line.split(":", 1)[1].split())
+        elif shutil.which("dmesg") is not None:
+            return freebsd_cpuinfo()
     except OSError:
         pass
     return None
@@ -68,7 +107,10 @@ def v256(bt2):
     path = os.path.join(bt2.bin_dir, "bowtie2-align-s-v256")
     if not os.access(path, os.X_OK):
         pytest.skip("bowtie2-align-s-v256 was not built")
-    return path, X86_64_V3_FLAGS <= flags
+    if sys.platform == "linux":
+        return path, X86_64_V3_FLAGS_LINUX <= flags
+    elif "bsd" in sys.platform:
+        return path, X86_64_V3_FLAGS_BSD <= flags
 
 
 @pytest.fixture(scope="module")
