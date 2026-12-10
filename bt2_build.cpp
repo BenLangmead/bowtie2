@@ -580,15 +580,16 @@ int bowtie_build(int argc, const char **argv) {
 		argv0 = argv[0];
 		if(showVersion) {
 			cout << argv0 << " version " << string(BOWTIE2_VERSION).c_str() << endl;
-			if(sizeof(void*) == 4) {
+                        cout << "System type: ";
+                        if(sizeof(void*) == 4) {
 				cout << "32-bit" << endl;
 			} else if(sizeof(void*) == 8) {
 				cout << "64-bit" << endl;
 			} else {
 				cout << "Neither 32- nor 64-bit: sizeof(void*) = " << sizeof(void*) << endl;
 			}
-			cout << "Built on " << BUILD_HOST << endl;
-			cout << BUILD_TIME << endl;
+			cout << "Built on: " << BUILD_HOST << endl;
+			cout << "Build time: " << BUILD_TIME << endl;
 			cout << "Compiler: " << COMPILER_VERSION << endl;
 			cout << "Options: " << COMPILER_OPTIONS << endl;
 			cout << "Sizeof {int, long, long long, void*, size_t, off_t}: {"

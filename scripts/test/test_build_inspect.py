@@ -997,7 +997,7 @@ def test_inspect_version(bt2):
     proc = bt2.run("bowtie2-inspect", ["--version"])
     lines = proc.stdout.splitlines()
     assert re.search(r"bowtie2-inspect-s version %s$" % re.escape(version()), lines[0])
-    assert "64-bit" in lines
+    assert "64-bit" in " ".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -1114,7 +1114,7 @@ def test_build_version(bt2, tmp_path):
     proc = bt2.run("bowtie2-build", ["--version"], cwd=str(tmp_path))
     lines = proc.stdout.splitlines()
     assert re.search(r"bowtie2-build-s version %s$" % re.escape(version()), lines[0])
-    assert "64-bit" in lines
+    assert "64-bit" in " ".join(lines)
     assert os.listdir(str(tmp_path)) == []
 
 
