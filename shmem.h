@@ -84,7 +84,7 @@ bool allocSharedMem(std::string fname,
 	while(true) {
 		// Create the shrared-memory block; other users may only read it,
 		// so attach to another user's block without asking for write access
-		if((shmid = shmget(key, shmemLen, IPC_CREAT | 0644)) < 0 && errno == EACCES) {
+                if((shmid = shmget(key, shmemLen, IPC_CREAT | 0644)) < 0 && errno == EACCES) {
 			shmid = shmget(key, shmemLen, 0);
 		}
 		if(shmid < 0) {
@@ -132,7 +132,7 @@ bool allocSharedMem(std::string fname,
 			cerr << memName << " pointer returned by shmat() was NULL." << endl;
 			throw 1;
 		}
-		if(ds.shm_segsz != shmemLen) {
+		if(ds.shm_segsz < shmemLen) {
 			cerr << "Warning: shared-memory chunk's segment size (" << ds.shm_segsz
 				 << ") doesn't match expected size (" << shmemLen << ")" << endl
 				 << "Deleteing old shared memory block and trying again." << endl;

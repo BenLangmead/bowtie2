@@ -262,6 +262,24 @@ def shm_modes():
     return modes
 
 
+def shm_modes():
+        """shmid -> permission bits of each SysV shared-memory segment, read from
+        `ipcs -m` (macOS prints MODE as --rw-r--r--, Linux prints perms as 644)."""
+        cols, modes = None, {}
+        out = subprocess.run(['ipcs', '-m'], capture_output=True, text=True).stdout
+        for line in out.splitlines():
+                toks = line.split()
+                low = [t.lower() for t in toks]
+                if 'mode' in low or 'perms' in low:
+                        cols = low
+                elif cols and len(toks) >= len(cols) - 1:  # Linux may leave status empty
+                        mode = toks[cols.index('mode' if 'mode' in cols else 'perms')]
+                        shmid = toks[cols.index('shmid' if 'shmid' in cols else 'id')]
+                        modes[shmid] = int(mode, 8) if mode.isdigit() else \
+                                sum(1 << (8 - i) for i, c in enumerate(mode[-9:]) if c != '-')
+        return modes
+
+
 @pytest.fixture
 def shmem_align():
     """Runs bowtie2-align-s --shmem directly (so the pid that creates the
