@@ -314,14 +314,14 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 	assert_eq(0, d.maxBonus_);
 	size_t iter =
 		(dpRows() + (NWORDS_PER_REG-1)) / NWORDS_PER_REG; // iter = segLen
-	
+
 	// Now set up the score vectors.  We just need two columns worth, which
 	// we'll call "left" and "right".
 	d.vecbuf_.resize(4 * 2 * iter);
 	d.vecbuf_.zero();
 	SSERegI *vbuf_l = d.vecbuf_.ptr();
 	SSERegI *vbuf_r = d.vecbuf_.ptr() + (4 * iter);
-	
+
 	// This is the data structure that holds candidate cells per diagonal.
 	const size_t ndiags = rff_ - rfi_ + dpRows() - 1;
 	if(!debug) {
@@ -344,7 +344,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 		cperTri_,      // triangular mini-fills?
 		false,         // alignment is local?
 		cpdebug);      // save all cells for debugging?
-		
+
 	// Many thanks to Michael Farrar for releasing his striped Smith-Waterman
 	// implementation:
 	//
@@ -370,7 +370,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 	assert_gt(sc_->refGapOpen(), 0);
 	assert_leq(sc_->refGapOpen(), MAX_I16);
 	sse_fill_i16(sc_->refGapOpen(), rfgapo);
-	
+
 	// Set all elts to reference gap extension penalty
 	assert_gt(sc_->refGapExtend(), 0);
 	assert_leq(sc_->refGapExtend(), MAX_I16);
@@ -381,7 +381,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 	assert_gt(sc_->readGapOpen(), 0);
 	assert_leq(sc_->readGapOpen(), MAX_I16);
 	sse_fill_i16(sc_->readGapOpen(), rdgapo);
-	
+
 	// Set all elts to read gap extension penalty
 	assert_gt(sc_->readGapExtend(), 0);
 	assert_leq(sc_->readGapExtend(), MAX_I16);
@@ -391,7 +391,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 	// Set all elts to 0x8000 (min value for signed 16-bit)
 	sse_fill_i16(0x8000, vlo);
 
-#ifndef NDEBUG	
+#ifndef NDEBUG
 	// Set all elts to 0x7fff (max value for signed 16-bit)
 	SSERegI vhi      = sse_setzero_siall();
 	sse_fill_i16(0x7fff, vhi);
@@ -399,10 +399,10 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 
 	// vlolsw: topmost (least sig) word set to 0x8000, all other words=0
 	sse_set_low_i16(0x8000, vlolsw);
-	
+
 	// vhilsw: topmost (least sig) word set to 0x7fff, all other words=0
-	sse_set_low_i16(0x7fff, vhilsw); 
-	
+	sse_set_low_i16(0x7fff, vhilsw);
+
 	// Points to a long vector of SSERegI where each element is a block of
 	// contiguous cells in the E, F or H matrix.  If the index % 3 == 0, then
 	// the block of cells is from the E matrix.  If index % 3 == 1, they're
@@ -412,16 +412,16 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 	const SSERegI *pvScore; // points into the query profile
 
 	const size_t colstride = ROWSTRIDE_2COL * iter;
-	
+
 	// Initialize the H and E vectors in the first matrix column
 	SSERegI *pvELeft = vbuf_l + 0; SSERegI *pvERight = vbuf_r + 0;
 	/* SSERegI *pvFLeft = vbuf_l + 1; */ SSERegI *pvFRight = vbuf_r + 1;
 	SSERegI *pvHLeft = vbuf_l + 2; SSERegI *pvHRight = vbuf_r + 2;
-	
+
 	// Maximum score in final row
 	bool found = false;
 	TCScore lrmax = MIN_I16;
-	
+
 	for(size_t i = 0; i < iter; i++) {
 		sse_store_siall(pvERight, vlo); pvERight += ROWSTRIDE_2COL;
 		// Could initialize Hs to high or low.  If high, cells in the lower
@@ -429,7 +429,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 		// be exhaustively scored.
 		sse_store_siall(pvHRight, vlo); pvHRight += ROWSTRIDE_2COL;
 	}
-	
+
 	assert_gt(sc_->gapbar, 0);
 	size_t nfixup = 0;
 
@@ -444,7 +444,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 	// separates the processing of the first row from the others and might make
 	// it difficult to use the first-row results in the next row, but it might
 	// be the simplest and least disruptive way to deal with the st_ constraint.
-	
+
 	for(size_t i = (size_t)rfi_; i < (size_t)rff_; i++) {
 		// Swap left and right; vbuf_l is the vector on the left, which we
 		// generally load from, and vbuf_r is the vector on the right, which we
@@ -453,27 +453,27 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 		pvELeft = vbuf_l + 0; pvERight = vbuf_r + 0;
 		/* pvFLeft = vbuf_l + 1; */ pvFRight = vbuf_r + 1;
 		pvHLeft = vbuf_l + 2; pvHRight = vbuf_r + 2;
-		
+
 		// Fetch the appropriate query profile.  Note that elements of rf_ must
 		// be numbers, not masks.
 		const int refc = (int)rf_[i];
-		
+
 		// Fetch the appropriate query profile
 		size_t off = (size_t)firsts5[refc] * iter * 2;
 		pvScore = d.profbuf_.ptr() + off; // even elts = query profile, odd = gap barrier
-		
+
 		// Set all cells to low value
 		vf = sse_cmpeq_epi16(vf, vf);
 		vf = sse_slli_epi16(vf, NBITS_PER_WORD-1);
 		vf = sse_or_siall(vf, vlolsw);
-		
+
 		// Load H vector from the final row of the previous column
 		vh = sse_load_siall(pvHLeft + colstride - ROWSTRIDE_2COL);
 		// Shift 2 bytes down so that topmost (least sig) cell gets 0
 		vh = sse_slli_siall(vh, NBYTES_PER_WORD);
 		// Fill topmost (least sig) cell with high value
 		vh = sse_or_siall(vh, vhilsw);
-		
+
 		// For each character in the reference text:
 		size_t j;
 		for(j = 0; j < iter; j++) {
@@ -482,19 +482,19 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 			vhd = sse_load_siall(pvHLeft);
 			assert_all_lt(ve, vhi);
 			pvELeft += ROWSTRIDE_2COL;
-			
+
 			// Store cells in F, calculated previously
 			vf = sse_adds_epi16(vf, pvScore[1]); // veto some ref gap extensions
 			vf = sse_adds_epi16(vf, pvScore[1]); // veto some ref gap extensions
 			sse_store_siall(pvFRight, vf);
 			pvFRight += ROWSTRIDE_2COL;
-			
+
 			// Factor in query profile (matches and mismatches)
 			vh = sse_adds_epi16(vh, pvScore[0]);
-			
+
 			// Update H, factoring in E and F
 			vh = sse_max_epi16(vh, vf);
-			
+
 			// Update vE value
 			vhdtmp = vhd;
 			vhd = sse_subs_epi16(vhd, rdgapo);
@@ -509,7 +509,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 			pvHRight += ROWSTRIDE_2COL;
 			vtmp = vh;
 			assert_all_lt(ve, vhi);
-			
+
 			// Load the next h value
 			vh = vhdtmp;
 			pvHLeft += ROWSTRIDE_2COL;
@@ -517,51 +517,51 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 			// Save E values
 			sse_store_siall(pvERight, ve);
 			pvERight += ROWSTRIDE_2COL;
-			
+
 			// Update vf value
 			vtmp = sse_subs_epi16(vtmp, rfgapo);
 			vf = sse_subs_epi16(vf, rfgape);
 			assert_all_lt(vf, vhi);
 			vf = sse_max_epi16(vf, vtmp);
-			
+
 			pvScore += 2; // move on to next query profile / gap veto
 		}
 		// pvHStore, pvELoad, pvEStore have all rolled over to the next column
 		pvFRight -= colstride; // reset to start of column
 		vtmp = sse_load_siall(pvFRight);
-		
+
 		pvHRight -= colstride; // reset to start of column
 		vh = sse_load_siall(pvHRight);
-		
+
 		pvScore = d.profbuf_.ptr() + off + 1; // reset veto vector
-		
+
 		// vf from last row gets shifted down by one to overlay the first row
 		// rfgape has already been subtracted from it.
 		vf = sse_slli_siall(vf, NBYTES_PER_WORD);
 		vf = sse_or_siall(vf, vlolsw);
-		
+
 		vf = sse_adds_epi16(vf, *pvScore); // veto some ref gap extensions
 		vf = sse_adds_epi16(vf, *pvScore); // veto some ref gap extensions
 		vf = sse_max_epi16(vtmp, vf);
 		vtmp = sse_cmpgt_epi16(vf, vtmp);
 		int cmp = sse_movemask_epi8(vtmp);
-		
+
 		// If any element of vtmp is greater than H - gap-open...
 		j = 0;
 		while(cmp != 0x0000) {
 			// Store this vf
 			sse_store_siall(pvFRight, vf);
 			pvFRight += ROWSTRIDE_2COL;
-			
+
 			// Update vh w/r/t new vf
 			vh = sse_max_epi16(vh, vf);
-			
+
 			// Save vH values
 			sse_store_siall(pvHRight, vh);
 			pvHRight += ROWSTRIDE_2COL;
-			
+
 			pvScore += 2;
-			
+
 			assert_lt(j, iter);
 			if(++j == iter) {
 				pvFRight -= colstride;
@@ -576,7 +576,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 				vtmp = sse_load_siall(pvFRight);   // load next vf ASAP
 				vh = sse_load_siall(pvHRight);     // load next vh ASAP
 			}
-			
+
 			// Update F with another gap extension
 			vf = sse_subs_epi16(vf, rfgape);
 			vf = sse_adds_epi16(vf, *pvScore); // veto some ref gap extensions
@@ -587,7 +587,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 			nfixup++;
 		}
 
-		
+
 		// Check in the last row for the maximum so far
 		SSERegI *vtmp = vbuf_r + 2 /* H */ + (d.lastIter_ * ROWSTRIDE_2COL);
 		// Note: we may not want to extract from the final row
@@ -596,7 +596,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 		if(lr > lrmax) {
 			lrmax = lr;
 		}
-		
+
 		// Now we'd like to know whether the bottommost element of the right
 		// column is a candidate we might backtrace from.  First question is:
 		// did it exceed the minimum score threshold?
@@ -611,14 +611,14 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 
 		// Save some elements to checkpoints
 		if(checkpoint) {
-			
+
 			SSERegI *pvE = vbuf_r + 0;
 			SSERegI *pvF = vbuf_r + 1;
 			SSERegI *pvH = vbuf_r + 2;
 			size_t coli = i - rfi_;
 			if(coli < cper_.locol_) cper_.locol_ = coli;
 			if(coli > cper_.hicol_) cper_.hicol_ = coli;
-			
+
 			if(cperTri_) {
 				size_t rc_mod = coli & cper_.lomask_;
 				assert_lt(rc_mod, cper_.per_);
@@ -727,7 +727,7 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 			}
 		}
 	}
-	
+
 	// Update metrics
 	if(!debug) {
 		size_t ninner = (rff_ - rfi_) * iter;
@@ -753,21 +753,21 @@ TAlScore SwAligner::alignGatherEE16(int& flag, bool debug) {
 			return score;
 		}
 	}
-	
+
 	// Could we have saturated?
 	if(lrmax == MIN_I16) {
 		flag = -2; // yes
 		if(!debug) met.dpsat++;
 		return MIN_I64;
 	}
-	
+
 	// Now take all the backtrace candidates in the btdaig_ structure and
 	// dump them into the btncand_ array.  They'll be sorted later.
 	if(!debug) {
 		btdiag_.dump(btncand_);
 		assert(!btncand_.empty());
 	}
-	
+
 	// Return largest score
 	if(!debug) met.dpsucc++;
 	return score;
@@ -833,7 +833,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 	assert_gt(sc_->refGapOpen(), 0);
 	assert_leq(sc_->refGapOpen(), MAX_I16);
 	sse_fill_i16(sc_->refGapOpen(), rfgapo);
-	
+
 	// Set all elts to reference gap extension penalty
 	assert_gt(sc_->refGapExtend(), 0);
 	assert_leq(sc_->refGapExtend(), MAX_I16);
@@ -844,7 +844,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 	assert_gt(sc_->readGapOpen(), 0);
 	assert_leq(sc_->readGapOpen(), MAX_I16);
 	sse_fill_i16(sc_->readGapOpen(), rdgapo);
-	
+
 	// Set all elts to read gap extension penalty
 	assert_gt(sc_->readGapExtend(), 0);
 	assert_leq(sc_->readGapExtend(), MAX_I16);
@@ -854,7 +854,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 	// Set all elts to 0x8000 (min value for signed 16-bit)
 	sse_fill_i16(0x8000, vlo);
 
-#ifndef NDEBUG	
+#ifndef NDEBUG
 	// Set all elts to 0x7fff (max value for signed 16-bit)
 	SSERegI vhi      = sse_setzero_siall();
 	sse_fill_i16(0x7fff, vhi);
@@ -862,10 +862,10 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 
 	// vlolsw: topmost (least sig) word set to 0x8000, all other words=0
 	sse_set_low_i16(0x8000, vlolsw);
-	
+
 	// vhilsw: topmost (least sig) word set to 0x7fff, all other words=0
 	sse_set_low_i16(0x7fff, vhilsw);
-	
+
 	// Points to a long vector of SSERegI where each element is a block of
 	// contiguous cells in the E, F or H matrix.  If the index % 3 == 0, then
 	// the block of cells is from the E matrix.  If index % 3 == 1, they're
@@ -877,15 +877,15 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 	d.mat_.init(dpRows(), rff_ - rfi_, NWORDS_PER_REG);
 	const size_t colstride = d.mat_.colstride();
 	assert_eq(ROWSTRIDE, colstride / iter);
-	
+
 	// Initialize the H and E vectors in the first matrix column
 	SSERegI *pvHTmp = d.mat_.tmpvec(0, 0);
 	SSERegI *pvETmp = d.mat_.evec(0, 0);
-	
+
 	// Maximum score in final row
 	bool found = false;
 	TCScore lrmax = MIN_I16;
-	
+
 	for(size_t i = 0; i < iter; i++) {
 		sse_store_siall(pvETmp, vlo);
 		// Could initialize Hs to high or low.  If high, cells in the lower
@@ -902,10 +902,10 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 	SSERegI *pvEStore = d.mat_.evecUnsafe(0, 1);
 	SSERegI *pvFStore = d.mat_.fvec(0, 0);
 	SSERegI *pvFTmp   = NULL;
-	
+
 	assert_gt(sc_->gapbar, 0);
 	size_t nfixup = 0;
-	
+
 	// Fill in the table as usual but instead of using the same gap-penalty
 	// vector for each iteration of the inner loop, load words out of a
 	// pre-calculated gap vector parallel to the query profile.  The pre-
@@ -917,32 +917,32 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 	// separates the processing of the first row from the others and might make
 	// it difficult to use the first-row results in the next row, but it might
 	// be the simplest and least disruptive way to deal with the st_ constraint.
-	
+
 	colstop_ = rff_ - 1;
 	lastsolcol_ = 0;
-	
+
 	for(size_t i = (size_t)rfi_; i < (size_t)rff_; i++) {
 		assert(pvFStore == d.mat_.fvec(0, i - rfi_));
 		assert(pvHStore == d.mat_.hvec(0, i - rfi_));
-		
+
 		// Fetch the appropriate query profile.  Note that elements of rf_ must
 		// be numbers, not masks.
 		const int refc = (int)rf_[i];
 		size_t off = (size_t)firsts5[refc] * iter * 2;
 		pvScore = d.profbuf_.ptr() + off; // even elts = query profile, odd = gap barrier
-		
+
 		// Set all cells to low value
 		vf = sse_cmpeq_epi16(vf, vf);
 		vf = sse_slli_epi16(vf, NBITS_PER_WORD-1);
 		vf = sse_or_siall(vf, vlolsw);
-		
+
 		// Load H vector from the final row of the previous column
 		vh = sse_load_siall(pvHLoad + colstride - ROWSTRIDE);
 		// Shift 2 bytes down so that topmost (least sig) cell gets 0
 		vh = sse_slli_siall(vh, NBYTES_PER_WORD);
 		// Fill topmost (least sig) cell with high value
 		vh = sse_or_siall(vh, vhilsw);
-		
+
 		// For each character in the reference text:
 		size_t j;
 		for(j = 0; j < iter; j++) {
@@ -957,24 +957,24 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 #endif
 			assert_all_lt(ve, vhi);
 			pvELoad += ROWSTRIDE;
-			
+
 			// Store cells in F, calculated previously
 			vf = sse_adds_epi16(vf, vs1); // veto some ref gap extensions
 			vf = sse_adds_epi16(vf, vs1); // veto some ref gap extensions
 			sse_store_siall(pvFStore, vf);
 			pvFStore += ROWSTRIDE;
-			
+
 			// Factor in query profile (matches and mismatches)
 			vh = sse_adds_epi16(vh, vs0);
-			
+
 			// Update H, factoring in E and F
 			vh = sse_max_epi16(vh, ve);
 			vh = sse_max_epi16(vh, vf);
-			
+
 			// Save the new vH values
 			sse_store_siall(pvHStore, vh);
 			pvHStore += ROWSTRIDE;
-			
+
 			// Update vE value
 			vtmp = vh;
 #if 0
@@ -992,7 +992,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 			ve = sse_max_epi16(ve, vh);
 #endif
 			assert_all_lt(ve, vhi);
-			
+
 			// Load the next h value
 #if 0
 			vh = vhdtmp;
@@ -1000,11 +1000,11 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 			vh = sse_load_siall(pvHLoad);
 #endif
 			pvHLoad += ROWSTRIDE;
-			
+
 			// Save E values
 			sse_store_siall(pvEStore, ve);
 			pvEStore += ROWSTRIDE;
-			
+
 			// Update vf value
 			vtmp = sse_subs_epi16(vtmp, rfgapo);
 			vf = sse_subs_epi16(vf, rfgape);
@@ -1018,43 +1018,43 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 		pvFTmp = pvFStore;
 		pvFStore -= colstride; // reset to start of column
 		vtmp = sse_load_siall(pvFStore);
-		
+
 		// vf from last row gets shifted down by one to overlay the first row
 		// rfgape has already been subtracted from it.
 		vf = sse_slli_siall(vf, NBYTES_PER_WORD);
 		vf = sse_or_siall(vf, vlolsw);
-		
+
 		vf = sse_adds_epi16(vf, vs1); // veto some ref gap extensions
 		vf = sse_adds_epi16(vf, vs1); // veto some ref gap extensions
 		vf = sse_max_epi16(vtmp, vf);
 		vtmp = sse_cmpgt_epi16(vf, vtmp);
 		int cmp = sse_movemask_epi8(vtmp);
-		
+
 		// Load after computing cmp, so the result is ready by the time it is tested in while
 		pvHStore -= colstride; // reset to start of column
 		vh = sse_load_siall(pvHStore);
 		pvHLoad = pvHStore;    // new pvHLoad = pvHStore
-		
+
 #if 0
 #else
 		pvEStore -= colstride; // reset to start of column
 		ve = sse_load_siall(pvEStore);
 #endif
-		
+
 		// If any element of vtmp is greater than H - gap-open...
 		j = 0;
 		while(cmp != 0x0000) {
 			// Store this vf
 			sse_store_siall(pvFStore, vf);
 			pvFStore += ROWSTRIDE;
-			
+
 			// Update vh w/r/t new vf
 			vh = sse_max_epi16(vh, vf);
-			
+
 			// Save vH values
 			sse_store_siall(pvHStore, vh);
 			pvHStore += ROWSTRIDE;
-			
+
 			// Update E in case it can be improved using our new vh
 #if 0
 #else
@@ -1066,7 +1066,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 			pvEStore += ROWSTRIDE;
 #endif
 			pvScore += 2;
-			
+
 			assert_lt(j, iter);
 			if(++j == iter) {
 				pvScore -= iter*2;
@@ -1082,7 +1082,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 			}
 			vs1 = sse_load_siall(pvScore);
 			vtmp = sse_load_siall(pvFStore);   // load next vf ASAP
-			
+
 			// Update F with another gap extension
 			vf = sse_subs_epi16(vf, rfgape);
 			vf = sse_adds_epi16(vf, vs1); // veto some ref gap extensions
@@ -1116,7 +1116,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 			}
 		}
 #endif
-		
+
 		// Note: we may not want to extract from the final row
 		TCScore lr = ((TCScore*)(pvHLoad))[lastWordIdx];
 		found = true;
@@ -1125,13 +1125,13 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 		}
 
 		// pvELoad and pvHLoad are already where they need to be
-		
-		// Adjust the load and store vectors here.  
+
+		// Adjust the load and store vectors here.
 		pvHStore = pvHLoad + colstride;
 		pvEStore = pvELoad + colstride;
 		pvFStore = pvFTmp;
 	}
-	
+
 	// Update metrics
 	if(!debug) {
 		size_t ninner = (rff_ - rfi_) * iter;
@@ -1140,9 +1140,9 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 		met.inner += ninner;                    // DP inner loop iters
 		met.fixup += nfixup;                    // DP fixup loop iters
 	}
-	
+
 	flag = 0;
-	
+
 	// Did we find a solution?
 	TAlScore score = MIN_I64;
 	if(!found) {
@@ -1157,14 +1157,14 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
 			return score;
 		}
 	}
-	
+
 	// Could we have saturated?
 	if(lrmax == MIN_I16) {
 		flag = -2; // yes
 		if(!debug) met.dpsat++;
 		return MIN_I64;
 	}
-	
+
 	// Return largest score
 	if(!debug) met.dpsucc++;
 	return score;
@@ -1196,7 +1196,7 @@ TAlScore SwAligner::alignNucleotidesEnd2EndSseI16(int& flag, bool debug) {
  *
  * And it's possible for the shape to be truncated on the left and right sides.
  *
- * 
+ *
  */
 bool SwAligner::gatherCellsNucleotidesEnd2EndSseI16(TAlScore best) {
 	// What's the minimum number of rows that can possibly be spanned by an
@@ -1331,7 +1331,7 @@ bool SwAligner::backtraceNucleotidesEnd2EndSseI16(
 	EList<Edit>& ned = res.alres.ned();
 	assert(ned.empty());
 	assert_gt(dpRows(), row);
-	size_t trimEnd = dpRows() - row - 1; 
+	size_t trimEnd = dpRows() - row - 1;
 	size_t trimBeg = 0;
 	size_t ct = SSEMatrix::H; // cell type
 	// Row and col in terms of where they fall in the SSE vector matrix
